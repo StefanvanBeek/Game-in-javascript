@@ -1,0 +1,109 @@
+#open {
+    animation-duration: 1s;
+    animation-fill-mode: forwards;
+    margin-left: 700px;
+    margin-top: 250px;
+    border-radius: 50px;
+    padding: 5px 20px;
+}
+
+#menu {
+    display: none;
+    animation-name: menuAnimation;
+    animation-duration: 1s;
+    animation-timing-function: ease;
+    background-color: darkgray;
+    color: white;
+    border-radius: 15px;
+    width: 250px;
+    margin-left: 610px;
+}
+
+#menu button {
+    animation-name: buttonAnimation;
+    animation-duration: 0.5s;
+    animation-fill-mode: both;
+    width: 200px;
+    padding: 10px;
+    margin-left: 25px;
+    border-radius: 20px;
+}
+
+#menu button:nth-of-type(1) {
+    animation-delay: 0.3s;
+}
+
+#menu button:nth-of-type(2) {
+    animation-delay: 0.6s;
+}
+
+#menu button:nth-of-type(3) {
+    animation-delay: 0.9s;
+}
+
+#background {
+    opacity: 0;
+    transition: opacity 1.5s ease;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+}
+
+@keyframes menuAnimation {
+    from {
+        transform: translateY(150px) scale(0.1);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes closeAnimation {
+    from {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+    }
+
+    to {
+        transform: translateY(150px) scale(0.1);
+        opacity: 0;
+    }
+}
+
+@keyframes buttonAnimation {
+    from {
+        transform: translateY(20px);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateY(0px);
+        opacity: 1;
+    }
+}
+
+@keyframes showOpen {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes removeOpen {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}

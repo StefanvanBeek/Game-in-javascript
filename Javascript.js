@@ -6,7 +6,7 @@ let cloudImage = new Image();
 let otherPlaneImage = new Image();
 let starImage = new Image();
 let gameStarted = false;
-let mouseDown = false;
+let spaceDown = false;
 let velocity = 0;
 let gravity = 0.3;
 let thrust = 0.4;
@@ -70,15 +70,16 @@ for (let i = 0; i < 15; i++){
     });
 }
 
-document.addEventListener("mousedown", function(event) {
-    if (event.button === 0 && gameStarted === true) {
-        mouseDown = true;
+document.addEventListener("keydown", function(event) {
+    if (event.code === "Space" && gameStarted === true) {
+        event.preventDefault();
+        spaceDown = true;
     }
 });
 
-document.addEventListener("mouseup",function(event) {
-    if (event.button === 0) {
-        mouseDown = false;
+document.addEventListener("keyup",function(event) {
+    if (event.code === "Space") {
+        spaceDown = false;
     }
 });
 
@@ -124,7 +125,7 @@ let y = canvas.height * 0.4 + Math.sin(time) * 80;
 }
 
 function drawPlayer() {
-    if (mouseDown === true) {
+    if (spaceDown === true) {
         velocity -= thrust;
     } else {
         velocity += gravity;

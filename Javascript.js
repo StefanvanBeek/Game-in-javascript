@@ -14,6 +14,12 @@ let maxSpeed = 7;
 let playerRotation = 0;
 let maxRotation = 0.6;
 let rotationSpeed = 0.5;
+let countDownActive = false;
+let countdown = 3;
+let countdownStart = 0;
+let goStart = 0;
+let backgroundX = 0;
+let backgroundSpeed = 3;
 
 let time = 0;
 let clouds = [];
@@ -31,7 +37,7 @@ canvas.width = window.innerWidth;
 canvas.height = window.innerHeight;
 
 let playerX = canvas.width * 0.15;
-let playerY = canvas.height * 0.5;
+let playerY = canvas.height * 0.3;
 
 /*Clouds*/
 for (let i = 0; i < 5; i++) {
@@ -231,25 +237,90 @@ function Start() {
 
     menu.style.display = "none";
 
-    playerY = canvas.height * 0.5;
+    playerY = canvas.height * 0.3;
     velocity = 0;
     playerRotation = 0;
-    gameStarted = true;
+    gameStarted = false;
+    countDownActive = true;
+    countdown = 3;
+    countdownStart = performance.now();
+    spaceDown = false;
+    backgroundX = 0;
+}
+
+function updateCountdown() {
+    let elapsedTime = (performance.now() - countdownStart) / 1000;
+    
+    countdown = 3 - Math.floor(elapsedTime);
+
+    if (countdown <= 0) {
+        countDownActive = false;
+        gameStarted = true;
+        goStart = performance.now();
+    }
+}
+
+function drawCountdown() {
+    ctx.save();
+
+    ctx.font = "bold 100px Arial";
+    ctx.fillStyle = "white";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(countdown, canvas.width * 0.5, canvas.height * 0.5)
+
+    ctx.restore();
+}
+
+function drawIdle() {
+    ctx.drawImage(planeImage, playerX, playerY, 200, 70);
+}
+
+function drawGo() {
+    if (performance.now() - goStart < 1000) {
+        ctx.save();
+
+        ctx.font = "bold 100px Arial";
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        ctx.fillText("GO", canvas.width * 0.5, canvas.height * 0.5);
+
+        ctx.restore();
+    }
+}
+
+function drawMovingBackground() {
+    backgroundX -= backgroundSpeed;
+
+    if(backgroundX <= -canvas.width) {
+        backgroundX = 0;
+    }
+
+    ctx.drawImage(backgroundImage, backgroundX, 0, canvas.width, canvas.height)
+    ctx.drawImage(backgroundImage, backgroundX + canvas.width, 0, canvas.width, canvas.height)
 }
 
 function animate() {
     time += 0.03;
 
-    if (gameStarted === false) {
-    drawBackground();
-    drawClouds();
-    drawSpeedLines();
-    drawStars();
-    drawOtherPlanes();
-    drawPlane();
+    if (countDownActive === true) {
+        drawBackground();
+        drawIdle();
+        drawCountdown();
+        updateCountdown();
+    } else if (gameStarted === true) {
+        drawMovingBackground();
+        drawPlayer();
+        drawGo();
     } else {
         drawBackground();
-        drawPlayer();
+        drawClouds();
+        drawSpeedLines();
+        drawStars();
+        drawOtherPlanes();
+        drawPlane();
     }
 
     requestAnimationFrame(animate);

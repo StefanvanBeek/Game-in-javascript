@@ -9,13 +9,21 @@
 <body>
     <button id="open" onclick="openMenu()">Start</button>
 
-    <div id="menu">
+    <div id= "menu">
         <img id = "logo" src="images/logo.png"">
         <button onclick="Start()"><img src="images/startgame.png"></button>
         <br>
         <button onclick="Instellingen()"><img src = "images/settings.png"></button>
         <br>
         <button onclick="closeMenu()"><img src="images/close.png"></button>
+    </div>
+
+    <div id = "gameOverScreen">
+        <img id = "gameOverImage" src="images/gameover.png">
+
+        <button id = "tryAgain" onclick = tryAgain()>
+            <img src = "images/tryagain.png">
+        </button>
     </div>
 
     <canvas id = "background"></canvas>

@@ -82,6 +82,50 @@
     animation-timing-function: ease-in-out;
 }
 
+#gameOverScreen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.65);
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    z-index: 10;
+    animation: gameOverAnimation 0.6s ease;
+}
+
+#gameOverImage {
+    width: 650px;
+    max-width: 90vw;
+    height: auto;
+}
+
+#tryAgain {
+    width: 300px;
+    max-width: 70vw;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+#tryAgain img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+#tryAgain:hover {
+    transform: scale(1.1);
+    filter: brightness(1.2);
+}
+
+#tryAgain:active {
+    transform: scale(0.95);
+}
+
 @keyframes menuAnimation {
     from {
         transform: translateY(150px) scale(0.1);
@@ -147,5 +191,17 @@
     }
     100% {
         transform: translateY(0px);
+    }
+}
+
+@keyframes gameOverAnimation {
+    from {
+        opacity: 0;
+        transform: scale(0.5);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
     }
 }

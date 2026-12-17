@@ -1,10 +1,13 @@
 let canvas = document.getElementById("background")
-let ctx =  canvas.getContext("2d");
+let ctx = canvas.getContext("2d");
 let backgroundImage = new Image();
 let planeImage = new Image();
 let cloudImage = new Image();
 let otherPlaneImage = new Image();
 let starImage = new Image();
+let heartImage = new Image();
+let coinImage = new Image();
+let powerUpImage = new Image();
 let gameStarted = false;
 let spaceDown = false;
 let velocity = 0;
@@ -19,27 +22,86 @@ let countdown = 3;
 let countdownStart = 0;
 let goStart = 0;
 let backgroundX = 0;
-let backgroundSpeed = 3;
+let backgroundSpeed = 8;
+let maxLives = 3;
+let lives = maxLives;
+let lastHitTime = 0;
+const hitCooldown = 1000;
+let starWidth = 100;
+let starHeight = 100;
+let starSpeed = 10;
+let starRotationSpeed = 0.02;
+let starInterval = 2000;
+let lastStarTime = 0;
+let enemyWidth = 150;
+let enemyHeight = 60;
+let enemySpeed = 12;
+let enemyInterval = 4000;
+let lastEnemyTime = 0;
+let bulletWidth = 20;
+let bulletHeight = 8;
+let bulletSpeed = 12;
+let lastBulletTime = -Infinity;
+const bulletCooldown = 500;
+let coinWidth = 30;
+let coinHeight = 30;
+let coinSpeed = 10;
+let coinInterval = 5000;
+let lastCoinTime = 0;
+let coinSpacing = 45;
+let coinsCollected = 0;
+let powerUpWidth = 50;
+let powerUpHeight = 50;
+let powerUpSpeed = 10 ;
+let powerUpInterval = 15000;
+let lastPowerUpTime = 0;
+let powerUpLevel = 0;
+let maxPowerUpLevel = 2;
+let gameOver = false;
 
 let time = 0;
 let clouds = [];
 let planes = [];
 let stars = [];
 let speedLines = [];
+let obstacles = [];
+let enemies = [];
+let bullets = [];
+let coins = [];
+let coinPatterns = [    
+    [[0, 0, 1, 0, 0],
+    [0, 1, 0, 1, 0],
+    [0, 0, 1, 0, 0]],
+
+    [[1, 1, 1, 1, 1],
+    [0, 1, 1, 1, 0],
+    [0, 0, 1, 0, 0]],
+
+    [[0, 0, 1, 0, 0],
+    [0, 1, 1, 1, 0],
+    [1, 1, 1, 1, 1]],
+
+    [[0, 0, 0, 0, 0],
+    [0, 1, 1, 1, 0],
+    [0, 0, 0, 0, 0]]
+];
+let powerUps = [];
 
 planeImage.src = "images/pixeljet.gif"
 backgroundImage.src = "images/background.jpg"
 cloudImage.src = "images/cloud.png"
 otherPlaneImage.src = "images/otherplane.png"
 starImage.src = "images/star.png"
+heartImage.src = "images/heart.png"
+coinImage.src = "images/coin.png"
+powerUpImage.src = "images/powerup.png"
 
 canvas.width = window.innerWidth;
 canvas.height = window.innerHeight;
 
 let playerX = canvas.width * 0.15;
-let playerY = canvas.height * 0.3;
+let playerY = canvas.height * 0.5;
 
-/*Clouds*/
 for (let i = 0; i < 5; i++) {
     clouds.push({
         x: Math.random() * canvas.width,
@@ -47,7 +109,6 @@ for (let i = 0; i < 5; i++) {
     });
 }
 
-/*Planes*/
 for (let i = 0; i < 1; i++) {
     planes.push({
         x: canvas.width + Math.random() * 1000,
@@ -56,7 +117,6 @@ for (let i = 0; i < 1; i++) {
     });
 }
 
-/*Stars*/
 for (let i = 0; i < 3; i++) {
     stars.push({
         x: canvas.width + Math.random() * 1000,
@@ -66,8 +126,7 @@ for (let i = 0; i < 3; i++) {
     });
 }
 
-/*Speedlines*/
-for (let i = 0; i < 15; i++){
+for (let i = 0; i < 15; i++) {
     speedLines.push({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
@@ -83,9 +142,20 @@ document.addEventListener("keydown", function(event) {
     }
 });
 
-document.addEventListener("keyup",function(event) {
+document.addEventListener("keyup", function(event) {
     if (event.code === "Space") {
         spaceDown = false;
+    }
+});
+
+document.addEventListener("mousedown", function(event) {
+    if (event.button === 0 && gameStarted == true) {
+        let currentTime = performance.now();
+
+        if(currentTime - lastBulletTime >=  bulletCooldown) {
+            spawnBullet();
+            lastBulletTime = currentTime;
+        }
     }
 });
 
@@ -107,7 +177,7 @@ function closeMenu() {
     let menu = document.getElementById("menu");
     let open = document.getElementById("open");
     let background = document.getElementById("background");
-    
+
     menu.style.animationName = "closeAnimation";
     open.style.animationName = "showOpen";
 
@@ -123,9 +193,20 @@ function drawBackground() {
     ctx.drawImage(backgroundImage, 0, 0, canvas.width, canvas.height)
 }
 
+function drawMovingBackground() {
+    backgroundX -= backgroundSpeed;
+
+    if (backgroundX <= -canvas.width) {
+        backgroundX = 0;
+    }
+
+    ctx.drawImage(backgroundImage, backgroundX, 0, canvas.width, canvas.height);
+    ctx.drawImage(backgroundImage, backgroundX + canvas.width, 0, canvas.width, canvas.height);
+}
+
 function drawPlane() {
-let x = canvas.width * 0.15;
-let y = canvas.height * 0.4 + Math.sin(time) * 80;
+    let x = canvas.width * 0.15;
+    let y = canvas.height * 0.4 + Math.sin(time) * 80;
 
     ctx.drawImage(planeImage, x, y, 200, 70)
 }
@@ -150,11 +231,13 @@ function drawPlayer() {
     if (playerY < 0) {
         playerY = 0;
         velocity = 0;
+        loseLife();
     }
 
     if (playerY > canvas.height - 190) {
         playerY = canvas.height - 190;
         velocity = 0;
+        loseLife();
     }
 
     let targetRotation = (velocity / maxSpeed) * maxRotation;
@@ -169,8 +252,7 @@ function drawPlayer() {
 }
 
 function drawClouds() {
-    for(let i = 0; i < clouds.length; i++) {
-        
+    for (let i = 0; i < clouds.length; i++) {
         clouds[i].x -= 0.6;
 
         if (clouds[i].x < -150) {
@@ -191,7 +273,6 @@ function drawOtherPlanes() {
         }
 
         planes[i].x -= planes[i].speed;
-
         ctx.drawImage(otherPlaneImage, planes[i].x, planes[i].y, 150, 60);
     }
 }
@@ -218,10 +299,10 @@ function drawSpeedLines() {
     for (let i = 0; i < speedLines.length; i++) {
         speedLines[i].x -= speedLines[i].speed;
 
-            if (speedLines[i].x < -speedLines[i].length) {
-                speedLines[i].x = canvas.width;
-                speedLines[i].y = Math.random() * canvas.height;
-            }
+        if (speedLines[i].x < -speedLines[i].length) {
+            speedLines[i].x = canvas.width;
+            speedLines[i].y = Math.random() * canvas.height;
+        }
 
         ctx.beginPath();
         ctx.moveTo(speedLines[i].x, speedLines[i].y);
@@ -233,42 +314,57 @@ function drawSpeedLines() {
 }
 
 function Start() {
+    gameOver = false;
+
+    document.getElementById("gameOverScreen").style.display = "none";
     let menu = document.getElementById("menu");
 
     menu.style.display = "none";
 
-    playerY = canvas.height * 0.3;
-    velocity = 0;
-    playerRotation = 0;
+    resetPlayer();
     gameStarted = false;
     countDownActive = true;
     countdown = 3;
     countdownStart = performance.now();
     spaceDown = false;
     backgroundX = 0;
+    lives = maxLives;
+    lastHitTime = 0;
+    obstacles = [];
+    lastStarTime = performance.now();
+    enemies = [];
+    lastEnemyTime = performance.now();
+    bullets = [];
+    coins = [];
+    coinsCollected = 0;
+    lastCoinTime = performance.now();
+    powerUps = [];
+    powerUpLevel = 0;
+    lastPowerUpTime = performance.now();
+    lastBulletTime = -Infinity;
 }
 
 function updateCountdown() {
     let elapsedTime = (performance.now() - countdownStart) / 1000;
-    
     countdown = 3 - Math.floor(elapsedTime);
 
     if (countdown <= 0) {
         countDownActive = false;
         gameStarted = true;
         goStart = performance.now();
+        lastStarTime = performance.now();
+        lastEnemyTime = performance.now();
+        lastPowerUpTime = performance.now();
     }
 }
 
 function drawCountdown() {
     ctx.save();
-
     ctx.font = "bold 100px Arial";
     ctx.fillStyle = "white";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(countdown, canvas.width * 0.5, canvas.height * 0.5)
-
+    ctx.fillText(countdown, canvas.width * 0.5, canvas.height * 0.5);
     ctx.restore();
 }
 
@@ -279,30 +375,359 @@ function drawIdle() {
 function drawGo() {
     if (performance.now() - goStart < 1000) {
         ctx.save();
-
         ctx.font = "bold 100px Arial";
         ctx.fillStyle = "white";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-
         ctx.fillText("GO", canvas.width * 0.5, canvas.height * 0.5);
-
         ctx.restore();
     }
 }
 
-function drawMovingBackground() {
-    backgroundX -= backgroundSpeed;
+function drawHearts() {
+    for(let i = 0; i < lives; i++) {
 
-    if(backgroundX <= -canvas.width) {
-        backgroundX = 0;
+        let x  = 20 + (i * 50);
+
+        ctx.drawImage(heartImage, x, 20, 40, 40);
+    }
+}
+
+function loseLife(shouldReset = true) {
+    let currentTime = performance.now();
+    let elapsedTime = currentTime - lastHitTime;
+
+    if(elapsedTime >= hitCooldown && lives > 0) {
+        lives--;    
+        lastHitTime = currentTime;
+
+        if(lives <= 0) {
+            endGame();
+        } else if(shouldReset === true) {
+            resetPlayer();
+        }
+    }
+}
+
+function resetPlayer() {
+    playerY = canvas.height * 0.3;
+    velocity = 0;
+    playerRotation = 0;
+}
+
+function spawnStar() {
+    obstacles.push({
+        x: canvas.width + 40,
+        y: Math.random() * (canvas.height * 0.6),
+        rotation: 0
+    });
+ }
+
+function drawObstacles() {
+    for(let i = 0; i < obstacles.length; i++) {
+        obstacles[i].rotation += starRotationSpeed;
+        obstacles[i].x -= starSpeed;
+
+        ctx.save();
+        ctx.translate(obstacles[i].x, obstacles[i].y);
+        ctx.rotate(obstacles[i].rotation);
+        ctx.drawImage(starImage, -starWidth / 2, -starHeight / 2, starWidth, starHeight);
+        ctx.restore();
+    }
+}
+
+function updateObstacles() {
+    let currentTime = performance.now();
+    let elapsedTime = currentTime - lastStarTime;
+
+    if(elapsedTime >= starInterval) {
+        spawnStar();
+        lastStarTime = currentTime;
     }
 
-    ctx.drawImage(backgroundImage, backgroundX, 0, canvas.width, canvas.height)
-    ctx.drawImage(backgroundImage, backgroundX + canvas.width, 0, canvas.width, canvas.height)
+    for(let i = obstacles.length - 1; i >= 0; i--) {
+        if(obstacles[i].x < -starWidth) {
+            obstacles.splice(i, 1);
+        }
+    }
+}
+
+function checkObstacleCollision() {
+    for(let i = 0; i < obstacles.length; i++) {
+        let starLeft = obstacles[i].x - starWidth / 2;
+        let starRight = obstacles[i].x + starWidth / 2;
+        let starTop = obstacles[i].y - starHeight / 2;
+        let starBottom = obstacles[i].y + starHeight / 2
+
+        if(playerX < starRight && playerX  + 200 > starLeft && playerY < starBottom && playerY + 70 > starTop) {
+            loseLife(false);
+            obstacles.splice(i, 1);
+            break;
+        }
+    }
+}
+
+function spawnEnemy() {
+    enemies.push({
+        x: canvas.width + 40,
+        y: Math.random() * canvas.height * 0.6
+    });
+}
+
+function drawEnemies() {
+    for (let i = 0; i < enemies.length; i++) {
+        enemies[i].x -= enemySpeed;
+        ctx.drawImage(otherPlaneImage, enemies[i].x, enemies[i].y, enemyWidth, enemyHeight);
+    }
+}
+
+function updateEnemies() {
+    let currentTime = performance.now();
+    let elapsedTime = currentTime - lastEnemyTime;
+
+    if(elapsedTime >= enemyInterval) {
+        spawnEnemy();
+        lastEnemyTime = currentTime;
+    }
+
+    for(let i = enemies.length - 1; i >= 0; i--) {
+        if(enemies[i].x < -enemyWidth) {
+            enemies.splice(i, 1);
+        }
+    }
+}
+
+function checkEnemyCollision() {
+    for(let i = 0; i < enemies.length; i++) {
+        let enemyLeft = enemies[i].x;
+        let enemyRight = enemies[i].x + enemyWidth;
+        let enemyTop = enemies[i].y;
+        let enemyBottom = enemies[i].y + enemyHeight;
+
+        if(playerX < enemyRight && playerX  + 200 > enemyLeft && playerY < enemyBottom && playerY + 70 > enemyTop) {
+            loseLife(false);
+            enemies.splice(i, 1);
+            break;
+        }
+    }
+}
+
+function spawnBullet() {
+    let directions = [0];
+
+    if(powerUpLevel === 1) {
+        directions = [-3, 3];
+    } else if(powerUpLevel === 2) {
+        directions = [-3, 0, 3];
+    }
+
+    for(let i = 0; i < directions.length; i++) {
+        bullets.push({
+            x: playerX + 200,
+            y: playerY + 35 - bulletHeight / 2,
+            speedY: directions[i]
+        });
+    }
+}
+
+function drawBullets() {
+    for(let i = 0; i < bullets.length; i++) {
+        if(powerUpLevel === 0) {
+            ctx.fillStyle = "cyan";
+        } else if(powerUpLevel === 1) {
+            ctx.fillStyle = "gold";
+        } else {
+            let hue = (performance.now() / 10) % 360;
+            ctx.fillStyle = `hsl(${hue}, 100%, 50%)`;
+        }
+
+        bullets[i].x += bulletSpeed;
+        bullets[i].y += bullets[i].speedY;
+
+        ctx.fillRect(bullets[i].x, bullets[i].y, bulletWidth, bulletHeight);
+    }
+}
+
+function updateBullets() {
+    for(let i = bullets.length - 1; i >= 0; i--) {
+        if(bullets[i].x > canvas.width) {
+            bullets.splice(i, 1);
+        }
+    }
+}
+
+function checkBulletCollision() {
+    for(let i = bullets.length - 1; i >= 0; i--) {
+        let bulletLeft = bullets[i].x;
+        let bulletRight = bullets[i].x + bulletWidth;
+        let bulletTop = bullets[i].y;
+        let bulletBottom = bullets[i].y + bulletHeight;
+        for(let j = 0; j < enemies.length; j++) {
+            let enemyLeft = enemies[j].x;
+            let enemyRight = enemies[j].x + enemyWidth;
+            let enemyTop = enemies[j].y;
+            let enemyBottom = enemies[j].y + enemyHeight;
+
+            if(enemyLeft < bulletRight &&  enemyRight > bulletLeft && enemyBottom > bulletTop && enemyTop < bulletBottom) {
+                bullets.splice(i, 1)
+                enemies.splice(j, 1)
+                break;
+            }
+        }
+    }
+}
+
+function spawnCoinPattern() {
+    let randomIndex = Math.floor(Math.random() *  coinPatterns.length);
+    let pattern = coinPatterns[randomIndex]
+    let patternHeight = (pattern.length - 1) * coinSpacing + coinHeight;
+
+    let startX = canvas.width + 40;
+    let startY = Math.random() * (canvas.height -190 - patternHeight);
+
+    for(let i = 0; i < pattern.length; i++) {
+        for(let j = 0; j < pattern[i].length; j++) {
+            if(pattern[i][j] === 1) {
+                coins.push({
+                    x: startX + (j * coinSpacing),
+                    y: startY + (i * coinSpacing)
+                });
+            }
+        }
+    }
+}
+
+function drawCoins() {
+    for(let i = 0; i < coins.length; i++) {
+        coins[i].x -= coinSpeed;
+
+        ctx.drawImage(coinImage, coins[i].x, coins[i].y, coinWidth, coinHeight);
+    }
+}
+
+function updateCoins() {
+    let currentTime = performance.now();
+    let elapsedTime = currentTime - lastCoinTime;
+
+    if(elapsedTime >= coinInterval) {
+        spawnCoinPattern();
+        lastCoinTime = currentTime;
+    }
+
+    for(let i = coins.length - 1; i >= 0; i--) {
+        if(coins[i].x < -coinWidth) {
+            coins.splice(i, 1);
+        }
+    }
+}
+
+function checkCoinCollision() {
+    for(let i = coins.length - 1; i >= 0; i--) {
+        let coinLeft = coins[i].x;
+        let coinRight = coins[i].x + coinWidth;
+        let coinTop = coins[i].y;
+        let coinBottom = coins[i].y + coinHeight;
+        if(playerX + 200 > coinLeft && playerX < coinRight && playerY + 70 > coinTop && playerY < coinBottom) {
+            coinsCollected += 1
+            coins.splice(i, 1)
+        }
+    }
+}
+
+function spawnPowerUp() {
+    powerUps.push({
+        x: canvas.width + 40,
+        y: Math.random() * (canvas.height - 190 - powerUpHeight)
+    });
+}
+
+function drawPowerUps() {
+    for(let i = 0; i < powerUps.length; i++) {
+        powerUps[i].x -= powerUpSpeed
+
+        ctx.drawImage(powerUpImage, powerUps[i].x, powerUps[i].y, powerUpWidth, powerUpHeight)
+    }
+}
+
+function updatePowerUps() {
+    let currentTime = performance.now();
+    let elapsedTime = currentTime - lastPowerUpTime;
+
+    if(elapsedTime >= powerUpInterval) {
+        spawnPowerUp();
+        lastPowerUpTime = currentTime;
+    }
+
+    for(let i = powerUps.length - 1; i >= 0; i--) {
+        if(powerUps[i].x < -powerUpWidth) {
+            powerUps.splice(i, 1);
+        }
+    }
+}
+
+function checkPowerUpCollision() {
+    for(let i = powerUps.length - 1; i >= 0; i--) {
+        let powerUpLeft = powerUps[i].x;
+        let powerUpTop = powerUps[i].y;
+        let powerUpRight = powerUps[i].x + powerUpWidth;
+        let powerUpBottom = powerUps[i].y + powerUpHeight;
+        if(playerX + 200 > powerUpLeft && playerX < powerUpRight && playerY + 70 > powerUpTop && playerY < powerUpBottom) {
+            if(powerUpLevel < maxPowerUpLevel) {
+                powerUpLevel += 1;
+            }
+            powerUps.splice(i, 1)
+        }
+    }
+}
+
+function drawPowerUpLevel() {
+    ctx.save();
+    ctx.font = "bold 25px Arial";
+    ctx.fillStyle = "white";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "top";
+    ctx.fillText(`Power-Up: ${powerUpLevel} / ${maxPowerUpLevel}`, canvas.width - 20, 20);
+    ctx.restore();
+}
+
+function drawBulletCooldown() {
+    let elapsedTime = performance.now() - lastBulletTime;
+
+    if(elapsedTime < bulletCooldown) {
+        let progress = elapsedTime / bulletCooldown;
+        let barWidth = 80;
+        let x = playerX + 100 - barWidth / 2;
+        let y = playerY - 15;
+
+        ctx.fillStyle = "gray";
+        ctx.fillRect(x, y, barWidth, 5);
+
+        ctx.fillStyle = "cyan";
+        ctx.fillRect(x, y, barWidth * progress, 5);
+    }
+}
+
+function endGame() {
+    gameStarted = false;
+    gameOver = true;
+    spaceDown = false;
+
+    let gameOverScreen = document.getElementById("gameOverScreen");
+    gameOverScreen.style.display = "flex";
+}
+
+function tryAgain() {
+    if(gameOver === true) {
+        Start();
+    }
 }
 
 function animate() {
+    if(gameOver === true) {
+        requestAnimationFrame(animate)
+        return;
+    }
+
     time += 0.03;
 
     if (countDownActive === true) {
@@ -313,7 +738,25 @@ function animate() {
     } else if (gameStarted === true) {
         drawMovingBackground();
         drawPlayer();
+        drawBulletCooldown();
+        updateObstacles();
+        drawObstacles();
+        checkObstacleCollision();
+        updateEnemies();
+        drawEnemies();
+        checkEnemyCollision();
+        updateBullets();
+        drawBullets();
+        checkBulletCollision();
+        updateCoins();
+        drawCoins();
+        checkCoinCollision();
+        updatePowerUps();
+        drawPowerUps();
+        checkPowerUpCollision();
+        drawPowerUpLevel();
         drawGo();
+        drawHearts();
     } else {
         drawBackground();
         drawClouds();
@@ -331,5 +774,8 @@ Promise.all([
     planeImage.decode(),
     cloudImage.decode(),
     otherPlaneImage.decode(),
-    starImage.decode()
+    starImage.decode(),
+    heartImage.decode(),
+    coinImage.decode(),
+    powerUpImage.decode()
 ]).then(animate);

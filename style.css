@@ -126,6 +126,28 @@
     transform: scale(0.95);
 }
 
+#highScoreList {
+    background-color: rgba(15, 25, 45, 0.9);
+    color: white;
+    border: 2px solid gold;
+    border-radius: 12px;
+    padding: 20px;
+    width: 300px;
+    max-width: 80vw;
+    text-align: center;
+    font-family: Arial;
+}
+
+#highScoreList h2 {
+    color: gold;
+    margin: 0 0 15px;
+}
+
+#highScoreList p {
+    font-size: 22px;
+    margin: 8px 0;
+}
+
 @keyframes menuAnimation {
     from {
         transform: translateY(150px) scale(0.1);

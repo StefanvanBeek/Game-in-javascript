@@ -58,6 +58,10 @@ let lastPowerUpTime = 0;
 let powerUpLevel = 0;
 let maxPowerUpLevel = 2;
 let gameOver = false;
+let score = 0;
+let difficultyLevel = 1;
+const maxDifficultyLevel = 5;
+const difficultyScoreInterval = 2000;
 
 let time = 0;
 let clouds = [];
@@ -86,6 +90,8 @@ let coinPatterns = [
     [0, 0, 0, 0, 0]]
 ];
 let powerUps = [];
+let highScores = [];
+let floatingScores = [];
 
 planeImage.src = "images/pixeljet.gif"
 backgroundImage.src = "images/background.jpg"
@@ -149,7 +155,7 @@ document.addEventListener("keyup", function(event) {
 });
 
 document.addEventListener("mousedown", function(event) {
-    if (event.button === 0 && gameStarted == true) {
+    if (event.button === 0 && gameStarted === true) {
         let currentTime = performance.now();
 
         if(currentTime - lastBulletTime >=  bulletCooldown) {
@@ -245,6 +251,12 @@ function drawPlayer() {
     playerRotation += (targetRotation - playerRotation) * rotationSpeed;
 
     ctx.save();
+    let elapsedTime = performance.now() - lastHitTime;
+    if(lastHitTime > 0 && elapsedTime < hitCooldown) {
+        if(Math.floor(elapsedTime / 200) % 2 === 0) {
+            ctx.globalAlpha = 0.35;
+        }
+    }
     ctx.translate(playerX + 100, playerY + 35);
     ctx.rotate(playerRotation);
     ctx.drawImage(planeImage, -100, -35, 200, 70);
@@ -342,6 +354,9 @@ function Start() {
     powerUpLevel = 0;
     lastPowerUpTime = performance.now();
     lastBulletTime = -Infinity;
+    score = 0;
+    floatingScores = []
+    updateDifficulty();
 }
 
 function updateCountdown() {
@@ -447,6 +462,7 @@ function updateObstacles() {
 
     for(let i = obstacles.length - 1; i >= 0; i--) {
         if(obstacles[i].x < -starWidth) {
+            addScore(100);
             obstacles.splice(i, 1);
         }
     }
@@ -492,6 +508,7 @@ function updateEnemies() {
 
     for(let i = enemies.length - 1; i >= 0; i--) {
         if(enemies[i].x < -enemyWidth) {
+            addScore(100);
             enemies.splice(i, 1);
         }
     }
@@ -571,6 +588,7 @@ function checkBulletCollision() {
             if(enemyLeft < bulletRight &&  enemyRight > bulletLeft && enemyBottom > bulletTop && enemyTop < bulletBottom) {
                 bullets.splice(i, 1)
                 enemies.splice(j, 1)
+                addScore(500);
                 break;
             }
         }
@@ -629,6 +647,7 @@ function checkCoinCollision() {
         let coinBottom = coins[i].y + coinHeight;
         if(playerX + 200 > coinLeft && playerX < coinRight && playerY + 70 > coinTop && playerY < coinBottom) {
             coinsCollected += 1
+            addScore(100);
             coins.splice(i, 1)
         }
     }
@@ -675,6 +694,7 @@ function checkPowerUpCollision() {
             if(powerUpLevel < maxPowerUpLevel) {
                 powerUpLevel += 1;
             }
+            addScore(500);
             powerUps.splice(i, 1)
         }
     }
@@ -708,9 +728,16 @@ function drawBulletCooldown() {
 }
 
 function endGame() {
+    if(gameOver === true) {
+        return;
+    }
+
     gameStarted = false;
     gameOver = true;
     spaceDown = false;
+
+    updateHighScores();
+    drawHighScores();
 
     let gameOverScreen = document.getElementById("gameOverScreen");
     gameOverScreen.style.display = "flex";
@@ -720,6 +747,175 @@ function tryAgain() {
     if(gameOver === true) {
         Start();
     }
+}
+
+function addScore(points) {
+    if(gameOver === false) {
+        score += points;
+
+        spawnFloatingScore(points)
+    }
+}
+
+function drawScore() {
+    ctx.save();
+
+    let boxWidth = 240;
+    let boxHeight = 75;
+
+    let x = canvas.width / 2 - boxWidth / 2;
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+    ctx.fillRect(x, 10, boxWidth, boxHeight)
+
+    ctx.font = "bold 30px Arial";
+    ctx.fillStyle = "white";
+    ctx.textAlign = "center"
+    ctx.textBaseline = "top"
+
+    ctx.fillText(`Score: ${score}`, canvas.width / 2, 20);
+
+    let bestScore = highScores[0] || 0;
+
+    ctx.font = "bold 20px Arial";
+    ctx.fillStyle = "gold";
+
+    ctx.fillText(`Best: ${bestScore}`, canvas.width / 2, 55);
+
+    ctx.restore();
+}
+
+function setCookie(name, value, days) {
+    let date = new Date();
+
+    date.setTime(date.getTime() + days * 24 * 60 * 60 * 1000);
+
+    let expires = date.toUTCString();
+
+    document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Lax`;
+}
+
+function getCookie(name) {
+    let cookies = document.cookie.split("; ");
+
+    for(let i = 0; i < cookies.length; i++) {
+        let parts = cookies[i].split("=");
+
+        if(parts[0] === name) {
+            return decodeURIComponent(parts[1]);
+        }
+    }
+
+    return null;
+}
+
+function saveHighScores() {
+    let data = JSON.stringify(highScores);
+
+    setCookie("highScores", data, 365)
+}
+
+function loadHighScores() {
+    let data = getCookie("highScores");
+
+    if(data !== null) {
+        try {
+            highScores = JSON.parse(data);
+            if(!Array.isArray(highScores)) {
+                highScores = [];
+            }
+            highScores = highScores.filter(value =>
+                Number.isFinite(value) && value >= 0
+            );
+            highScores.sort((a, b) => b - a);
+
+            highScores = highScores.slice(0, 5);
+        } catch {
+            highScores = [];
+        }
+    }
+}
+
+function updateHighScores() {
+    highScores.push(score);
+
+    highScores.sort((a, b) => b - a);
+
+    highScores = highScores.slice(0, 5);
+
+    saveHighScores();
+}
+
+function drawHighScores() {
+    let list = document.getElementById("highScoreList");
+
+    list.innerHTML = `<h2>HIGH SCORES</H2> <p>Your score: ${score}</p>`;
+
+    for(let i = 0; i < highScores.length; i++) {
+        list.innerHTML += `<p>${i + 1}. ${highScores[i]}</p>`;
+    }
+}
+
+function spawnFloatingScore(points) {
+    floatingScores.push({
+        x: playerX + 100,
+        y: playerY -20,
+        points: points,
+        opacity: 1
+    });
+}
+
+function updateFloatingScores() {
+    for(let i = floatingScores.length - 1; i >= 0; i--) {
+        floatingScores[i].y -= 1;
+        floatingScores[i].opacity -= 0.02;
+
+        if(floatingScores[i].opacity <= 0) {
+            floatingScores.splice(i, 1)
+        }
+    }
+}
+
+function drawFloatingScores() {
+    ctx.save();
+
+    ctx.font = "bold 25px Arial";
+    ctx.fillStyle = "gold";
+    ctx.textAlign = "center";
+
+    for(let i = 0; i < floatingScores.length; i++) {
+        ctx.globalAlpha = floatingScores[i].opacity;
+
+        ctx.fillText(
+            `+${floatingScores[i].points}`,
+            floatingScores[i].x,
+            floatingScores[i].y
+        );
+    }
+
+    ctx.restore();
+}
+
+function updateDifficulty () {
+    difficultyLevel = 1 + Math.floor(score / difficultyScoreInterval);
+    difficultyLevel = Math.min(difficultyLevel, maxDifficultyLevel);
+    backgroundSpeed = 8 + (difficultyLevel - 1);
+    starSpeed = 10 + (difficultyLevel - 1);
+    enemySpeed = 12 + (difficultyLevel - 1);
+    starInterval = 2000 - (difficultyLevel - 1) * 250;
+    enemyInterval = 4000 - (difficultyLevel - 1) * 500;
+}
+
+function drawDifficulty() {
+    ctx.save();
+
+    ctx.font = "bold 20px Arial";
+    ctx.fillStyle = "white";
+    ctx.textAlign = "left";
+
+    ctx.fillText(`Level: ${difficultyLevel}`, 20, 85);
+
+    ctx.restore();
 }
 
 function animate() {
@@ -736,6 +932,7 @@ function animate() {
         drawCountdown();
         updateCountdown();
     } else if (gameStarted === true) {
+        updateDifficulty();
         drawMovingBackground();
         drawPlayer();
         drawBulletCooldown();
@@ -757,6 +954,10 @@ function animate() {
         drawPowerUpLevel();
         drawGo();
         drawHearts();
+        drawScore();
+        drawDifficulty();
+        updateFloatingScores();
+        drawFloatingScores();
     } else {
         drawBackground();
         drawClouds();
@@ -768,6 +969,8 @@ function animate() {
 
     requestAnimationFrame(animate);
 }
+
+loadHighScores();
 
 Promise.all([
     backgroundImage.decode(),
